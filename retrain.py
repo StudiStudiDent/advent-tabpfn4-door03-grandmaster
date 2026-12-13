@@ -1,13 +1,18 @@
 """
 retrain.py -- Door 3: Grandmaster (NASA Kepler)
 
-Reproduces the winning pipeline from Autofit session d3b7f8.
-Key finding: period-matching across KOIs reconstructs NASA's ephemeris
-contamination check (koi_fpflag_ec) with 98.3% precision.
+Standalone demo of the period-matching principle from Autofit session d3b7f8.
+Shows the core signal (period_match feature) that drove an 8.7% log-loss
+improvement. This is a simplified version of Experiment 016 (global_partner_label),
+which uses BallTree spatial search, epoch alignment, and harmonic ratios via
+the Autofit framework. Scores here will differ from the cross-validated Autofit
+scores (baseline 0.2976, best 0.2720) since this uses a single 80/20 split.
+
+To reproduce the exact CV scores: `autofit retrain d3b7f8` (requires TABPFN_TOKEN).
 
 Usage:
-    python 01_download.py    # once, downloads kepler_koi.csv
-    python retrain.py        # trains + evaluates
+    python 01_download.py    # once, downloads kepler_koi.csv from NASA API
+    python retrain.py        # trains + evaluates on 80/20 split
 
 Output:
     results/retrain_scores.txt

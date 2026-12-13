@@ -4,8 +4,8 @@ NASA scientists vet each planet candidate using a checklist of physical red flag
 
 We dropped all these vetting flags from the training data. The model had raw photometry, orbital parameters, and sky positions. Nothing about why something was a false positive.
 
-Autofit ran 20 experiments. Experiment 016 built a feature that compared each candidate's period against every other candidate's in the dataset. Out of 1,267 KOIs that matched another star's period, 1,246 were false positives, a 98.3% hit rate. That's the contamination check, reconstructed from scratch.
+Autofit ran 30 experiments across three rounds. Experiment 016 built a feature that compared each candidate's period against every other candidate's in the dataset. Out of 1,267 KOIs that matched another star's period, 1,246 were false positives — a 98.3% hit rate against a background false-positive rate of 50.6% (1.94x lift). That's the contamination check, approximated from scratch.
 
 Log-loss dropped 8.7% from that single feature.
 
-We didn't tell the model about eclipsing binaries. It found the pattern because period contamination is the strongest signal in the data. That's either reassuring (the physics is real and learnable) or slightly unsettling (the model understands orbital mechanics better than we expected it to).
+We didn't tell the model about eclipsing binaries. The period-matching pattern turned out to be the strongest signal among 30 experiments. We looked up what it meant afterward — which is how we identified it as the ephemeris contamination criterion. That's either reassuring (the physics is real and learnable) or slightly unsettling (the model found a NASA vetting heuristic from raw photometry alone).
