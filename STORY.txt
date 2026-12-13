@@ -1,0 +1,11 @@
+We used the Kepler exoplanet dataset because it had something most benchmark datasets don't: a known ground truth we weren't allowed to use directly.
+
+NASA scientists vet each planet candidate using a checklist of physical red flags. One is Ephemeris Contamination. If a background star on the same CCD pixel is an eclipsing binary, its regular dimming overlaps with a planetary transit in period and phase. The candidate isn't a planet, it's noise from a neighbor. NASA catches this by checking whether any other star in the field shares the same period and epoch.
+
+We dropped all these vetting flags from the training data. The model had raw photometry, orbital parameters, and sky positions. Nothing about why something was a false positive.
+
+Autofit ran 20 experiments. Experiment 016 built a feature that compared each candidate's period against every other candidate's in the dataset. Out of 1,267 KOIs that matched another star's period, 1,246 were false positives, a 98.3% hit rate. That's the contamination check, reconstructed from scratch.
+
+Log-loss dropped 8.7% from that single feature.
+
+We didn't tell the model about eclipsing binaries. It found the pattern because period contamination is the strongest signal in the data. That's either reassuring (the physics is real and learnable) or slightly unsettling (the model understands orbital mechanics better than we expected it to).
