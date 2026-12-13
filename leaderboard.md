@@ -1,4 +1,4 @@
-# Leaderboard (25 successful, 0 failed) — 2 rounds
+# Leaderboard (30 successful, 0 failed) — 3 rounds
 Direction: lower is better
 
 Ensemble (016 × 0.75 + 017 × 0.25): **0.2718** (-8.7% vs baseline)
@@ -19,14 +19,27 @@ Ensemble (016 × 0.75 + 017 × 0.25): **0.2718** (-8.7% vs baseline)
 | 12 | drop_redundant (020) | 0.27551 | -7.4% | |
 | 13 | ephem_epoch_global (013) | 0.27581 | -7.3% | |
 | 14 | ephemeris_match (012) | 0.27707 | -6.9% | |
-| 15 | sibling_labels (010) | 0.28968 | -2.7% | |
-| 16 | sibling_period (011) | 0.29261 | -1.7% | |
-| 17 | portfolio_autocat (003) | 0.29338 | -1.4% | |
-| 18 | quarters_bits (005) | 0.29345 | -1.4% | |
-| 19 | portfolio_combo (004) | 0.29381 | -1.3% | |
-| 20 | portfolio_preprocess (002) | 0.29384 | -1.3% | |
-| 21 | physics_feats (006) | 0.29424 | -1.1% | |
-| 22 | temp11 (009) | 0.29452 | -1.0% | |
-| 23 | avg_probs (007) | 0.29457 | -1.0% | |
+| 15 | centroid_sig (028) | 0.27723 | -6.9% | round 3 |
+| 16 | sibling_labels (010) | 0.28968 | -2.7% | |
+| 17 | sibling_period (011) | 0.29261 | -1.7% | |
+| 18 | portfolio_autocat (003) | 0.29338 | -1.4% | |
+| 19 | quarters_bits (005) | 0.29345 | -1.4% | |
+| 20 | portfolio_combo (004) | 0.29381 | -1.3% | |
+| 21 | portfolio_preprocess (002) | 0.29384 | -1.3% | |
+| 22 | physics_feats (006) | 0.29424 | -1.1% | |
+| 23 | temp11 (009) | 0.29452 | -1.0% | |
+| 24 | avg_probs (007) | 0.29457 | -1.0% | |
 | — | baseline (001) | 0.29764 | — | reference |
 | — | temp09 (008) | 0.30081 | +1.1% | below baseline |
+
+Round 3 directed experiments (026-030):
+
+| # | Experiment | Score | vs baseline | direction |
+|---|---|---|---|---|
+| 026 | global_harmonic | 0.27423 | -7.8% | harmonic periods (2x/0.5x/3x) |
+| 027 | epoch_aligned | 0.27417 | -7.9% | period + epoch alignment |
+| 028 | centroid_sig | 0.27723 | -6.9% | centroid shift significance |
+| 029 | transitive_labels | 0.27460 | -7.7% | graph-based contamination network |
+| 030 | eph_avg_probs | 0.27320 | -8.2% | probability averaging (A/B) |
+
+**Plateau confirmed: 14 experiments in a row scored 0.2727-0.2782. 016 is the final model.**
