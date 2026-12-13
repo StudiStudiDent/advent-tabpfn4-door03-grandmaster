@@ -1,16 +1,14 @@
 # Advent of TabPFN-4 — Door 3: Grandmaster
 
 **Track B: In the Wild**  
-Dataset: NASA Kepler Exoplanet Search Results (~9,500 KOIs, 50 features)  
+Dataset: NASA Kepler Exoplanet Search Results (~9,500 KOIs, 50 raw features, 16 used)  
 GitHub: https://github.com/StudiStudiDent/advent-tabpfn4-door03-grandmaster
 
 ## What we tested
 
 Can Autofit (TabPFN-4 `v4_default` + automated feature engineering) match NASA's manual vetting process for exoplanet false-positive detection?
 
-Dataset: 5,087 labeled KOIs (3,090 CONFIRMED, 1,997 FALSE POSITIVE after dropping 1,977 CANDIDATES). We used 16 photometric and orbital features, dropping all NASA false-positive flag columns to prevent leakage.
-
-We dropped all NASA's false-positive flags from the training data, keeping only raw photometry, orbital parameters, and sky positions. Then we ran Autofit and watched what it found.
+Dataset: 5,087 labeled KOIs (3,090 CONFIRMED, 1,997 FALSE POSITIVE after dropping 1,977 CANDIDATES). We used 16 photometric and orbital features — dropping all NASA false-positive flag columns to prevent leakage — then ran Autofit and watched what it found.
 
 ## What it found
 
