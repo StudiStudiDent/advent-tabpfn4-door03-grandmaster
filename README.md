@@ -35,4 +35,4 @@ Needs `TABPFN_TOKEN` set, or run `autofit login` first.
 | Best (016) | 0.2720   | -8.6%       |
 | Ensemble   | 0.2718   | -8.7%       |
 
-Full Autofit session: 20 experiments, session ID `d3b7f8`.
+Full Autofit session: 30 experiments across 3 rounds, session ID `d3b7f8`. Plateau confirmed after round 3 — 014 experiments in [0.2727–0.2782], 016 is the final model.
