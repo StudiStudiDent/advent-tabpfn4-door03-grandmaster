@@ -1,11 +1,9 @@
 We used the Kepler exoplanet dataset because it had something most benchmark datasets don't: a known ground truth we weren't allowed to use directly.
 
-NASA scientists vet each planet candidate using a checklist of physical red flags. One is Ephemeris Contamination. If a background star on the same CCD pixel is an eclipsing binary, its regular dimming overlaps with a planetary transit in period and phase. The candidate isn't a planet, it's noise from a neighbor. NASA catches this by checking whether any other star in the field shares the same period and epoch.
+NASA scientists vet planet candidates against a checklist of physical red flags. One is Ephemeris Contamination. If a background star on the same CCD pixel is an eclipsing binary, its regular dimming lines up with a planetary transit in period and phase — the candidate isn't a planet, it's noise from a neighbor. NASA catches this by checking whether any other star in the field shares the same period and epoch.
 
-We dropped all these vetting flags from the training data. The model had raw photometry, orbital parameters, and sky positions. Nothing about why something was a false positive.
+We dropped all those vetting flags before training. The model saw raw photometry, orbital parameters, sky positions. Nothing about why something was a false positive.
 
-Autofit ran 30 experiments across three rounds. Experiment 016 built a feature that compared each candidate's period against every other candidate's in the dataset. Out of 1,267 KOIs that matched another star's period, 1,246 were false positives — a 98.3% hit rate against a background false-positive rate of 50.6% (1.94x lift). That's the contamination check, approximated from scratch.
+After 30 experiments, the standout was Experiment 016: for each candidate, does any other KOI in the dataset share its orbital period? Of the 1,267 that matched, 1,246 were false positives — 98.3%, against a 39.3% background rate. That's a 2.50x lift, and it's the contamination check, built from raw period data with no hint the criterion existed. Log-loss fell 8.7% from that one feature.
 
-Log-loss dropped 8.7% from that single feature.
-
-We didn't tell the model about eclipsing binaries. The period-matching pattern turned out to be the strongest signal among 30 experiments. We looked up what it meant afterward — which is how we identified it as the ephemeris contamination criterion. That's either reassuring (the physics is real and learnable) or slightly unsettling (the model found a NASA vetting heuristic from raw photometry alone).
+We didn't tell the model about eclipsing binaries. It found the pattern on its own. We looked up what it meant afterward — which is how we identified it as the ephemeris contamination criterion (`koi_fpflag_ec`). Whether that's reassuring or slightly unsettling probably depends on how you feel about models that find physics you didn't ask them to look for.

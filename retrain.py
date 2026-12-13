@@ -99,7 +99,7 @@ def main():
     clf_base.fit(X_tr_base, y_tr)
     ll_base = log_loss(y_te, clf_base.predict_proba(X_te_base))
 
-    # With period_match (reproduction of experiment 016)
+    # With period_match feature (simplified demo of experiment 016 signal)
     clf_full = TabPFNClassifier(model_path="v4_default", random_state=42)
     clf_full.fit(X_tr, y_tr)
     ll_full = log_loss(y_te, clf_full.predict_proba(X_te))
