@@ -2,8 +2,9 @@ data/
 *.parquet
 *.csv.gz
 *.zip
-autofit-report-*.html
 autofit-live-*.html
+# report kept intentionally for submission:
+!autofit-report-d3b7f8.html
 .venv/
 __pycache__/
 *.pyc
