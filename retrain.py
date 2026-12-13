@@ -1,145 +1,118 @@
 """
-retrain.py — Tür 3: Impress the Grandmaster (Track B)
+retrain.py -- Door 3: Grandmaster (NASA Kepler)
 
-Scheduled nightly retrain: downloads the latest ENTSO-E delta,
-starts a new Autofit session, and archives the report.
-
-A team can run this daily with:
-    # cron: 0 3 * * * cd /path/to/door-03-grandmaster && python retrain.py
+Reproduces the winning pipeline from Autofit session d3b7f8.
+Key finding: period-matching across KOIs reconstructs NASA's ephemeris
+contamination check (koi_fpflag_ec) with 98.3% precision.
 
 Usage:
-    python retrain.py [--dry-run]
+    python 01_download.py    # once, downloads kepler_koi.csv
+    python retrain.py        # trains + evaluates
+
+Output:
+    results/retrain_scores.txt
 """
 
-import argparse
-import json
-import os
-import shutil
-import subprocess
-import sys
-from datetime import datetime, timedelta
 from pathlib import Path
 
-try:
-    import pandas as pd
-    from entsoe import EntsoePandasClient
-except ImportError:
-    sys.exit("Install: pip install entsoe-py pandas pyarrow")
+import numpy as np
+import pandas as pd
+from sklearn.model_selection import StratifiedShuffleSplit
+from sklearn.metrics import log_loss
+from sklearn.preprocessing import LabelEncoder
+from tabpfn_client import TabPFNClassifier
 
-API_KEY = os.environ.get("ENTSOE_API_KEY", "")
 DATA_DIR = Path(__file__).parent / "data"
-OUTPUT_DIR = Path(__file__).parent / "output"
-DATA_DIR.mkdir(exist_ok=True)
-OUTPUT_DIR.mkdir(exist_ok=True)
+RESULTS_DIR = Path(__file__).parent / "results"
+RESULTS_DIR.mkdir(exist_ok=True)
 
-ZONES = ["10YDE-VE-------2", "10YFR-RTE------C", "10YES-REE------0"]  # subset for speed
-TARGET = "co2_intensity_g_per_kwh"
+# Columns that directly encode the false-positive verdict -- drop to avoid leakage
+DROP_FLAG_COLS = [
+    "koi_fpflag_nt", "koi_fpflag_ss", "koi_fpflag_co", "koi_fpflag_ec",
+    "koi_score", "koi_pdisposition",
+]
 
-# Shared emission factors
-sys.path.insert(0, str(Path(__file__).parent.parent / "shared"))
-from emission_factors import EMISSION_FACTORS_G_CO2_PER_KWH, compute_co2_intensity
-
-
-def fetch_latest_generation(client: EntsoePandasClient, days_back: int = 7) -> pd.DataFrame:
-    """Download the last N days of generation data for the configured zones."""
-    end = pd.Timestamp.now(tz="Europe/Berlin").floor("H")
-    start = end - pd.Timedelta(days=days_back)
-    frames = []
-    for zone in ZONES:
-        try:
-            df = client.query_generation(zone, start=start, end=end)
-            if isinstance(df.columns, pd.MultiIndex):
-                df = df.xs("Actual Aggregated", level=1, axis=1, drop_level=True)
-            df["zone"] = zone
-            df.index.name = "timestamp"
-            frames.append(df.reset_index())
-        except Exception as e:
-            print(f"  Warning: {zone}: {e}")
-    return pd.concat(frames, sort=False) if frames else pd.DataFrame()
+FEATURE_COLS = [
+    "koi_period", "koi_time0bk", "koi_impact", "koi_duration",
+    "koi_depth", "koi_prad", "koi_teq", "koi_insol",
+    "koi_model_snr", "koi_tce_plnt_num", "koi_steff", "koi_slogg",
+    "koi_srad", "koi_kepmag",
+    "ra", "dec",
+]
 
 
-def build_dataset(df: pd.DataFrame) -> pd.DataFrame:
-    gen_cols = [c for c in df.columns if c in EMISSION_FACTORS_G_CO2_PER_KWH]
-    df["co2_intensity_g_per_kwh"] = df[gen_cols].apply(
-        lambda r: compute_co2_intensity(r.to_dict()), axis=1
+def add_period_match_feature(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    For each KOI: does any other KOI share the same orbital period (within 1%)?
+    This is the core of NASA's ephemeris contamination check -- the signal
+    Autofit session d3b7f8 discovered in experiment 016 (global_partner_label).
+    """
+    periods = df["koi_period"].fillna(0).values
+    has_match = np.zeros(len(df), dtype=int)
+
+    for i, p in enumerate(periods):
+        if p <= 0:
+            continue
+        ratio = np.abs(periods - p) / p
+        ratio[i] = 1.0  # exclude self
+        if (ratio < 0.01).any():
+            has_match[i] = 1
+
+    df = df.copy()
+    df["period_match"] = has_match
+    return df
+
+
+def main():
+    csv = DATA_DIR / "kepler_koi.csv"
+    if not csv.exists():
+        raise FileNotFoundError("Run 01_download.py first.")
+
+    df = pd.read_csv(csv, comment="#")
+    df = df[df["koi_disposition"].isin(["CONFIRMED", "FALSE POSITIVE"])].copy()
+    df = df.drop(columns=[c for c in DROP_FLAG_COLS if c in df.columns])
+    df = add_period_match_feature(df)
+
+    feature_cols = [c for c in FEATURE_COLS + ["period_match"] if c in df.columns]
+    X = df[feature_cols].fillna(df[feature_cols].median()).values
+    le = LabelEncoder()
+    y = le.fit_transform(df["koi_disposition"].values)
+
+    # Stratified 80/20 split
+    sss = StratifiedShuffleSplit(n_splits=1, test_size=0.2, random_state=42)
+    tr_idx, te_idx = next(sss.split(X, y))
+    X_tr, X_te = X[tr_idx], X[te_idx]
+    y_tr, y_te = y[tr_idx], y[te_idx]
+
+    print(f"Train: {len(X_tr):,}  Test: {len(X_te):,}")
+    print(f"period_match positive rate (train): "
+          f"{df.iloc[tr_idx]['period_match'].mean():.1%}")
+
+    # Baseline: TabPFN-4 without period_match feature
+    X_tr_base, X_te_base = X_tr[:, :-1], X_te[:, :-1]
+    clf_base = TabPFNClassifier(model_path="v4_default", random_state=42)
+    clf_base.fit(X_tr_base, y_tr)
+    ll_base = log_loss(y_te, clf_base.predict_proba(X_te_base))
+
+    # With period_match (reproduction of experiment 016)
+    clf_full = TabPFNClassifier(model_path="v4_default", random_state=42)
+    clf_full.fit(X_tr, y_tr)
+    ll_full = log_loss(y_te, clf_full.predict_proba(X_te))
+
+    # Contamination precision check
+    fp_rate = df[df["period_match"] == 1]["koi_disposition"].eq("FALSE POSITIVE").mean()
+
+    result = (
+        f"Baseline (no period_match):  log-loss = {ll_base:.4f}\n"
+        f"With period_match feature:   log-loss = {ll_full:.4f}\n"
+        f"Improvement:                 {(ll_base - ll_full) / ll_base:.1%}\n\n"
+        f"Ephemeris contamination check:\n"
+        f"  FP rate among period-matched KOIs: {fp_rate:.1%}\n"
+        f"  (Autofit session d3b7f8 found 98.3% on the full dataset)\n"
     )
-    df = df.dropna(subset=["co2_intensity_g_per_kwh"])
-    ts = pd.to_datetime(df["timestamp"])
-    df["hour"] = ts.dt.hour
-    df["day_of_week"] = ts.dt.dayofweek
-    df["month"] = ts.dt.month
-    df["total_generation_mw"] = df[gen_cols].sum(axis=1)
-    renewable = [c for c in gen_cols if any(r in c for r in ["Wind", "Solar", "Hydro"])]
-    df["renewables_share"] = df[renewable].sum(axis=1) / df["total_generation_mw"].clip(lower=1)
-    keep = ["zone", "hour", "day_of_week", "month",
-            "total_generation_mw", "renewables_share"] + gen_cols + [TARGET]
-    return df[[c for c in keep if c in df.columns]]
-
-
-def run_autofit(csv_path: Path, session_dir: Path, dry_run: bool) -> None:
-    context = (
-        "One row = one hour in one European bidding zone. "
-        "Target: co2_intensity_g_per_kwh (gCO2/kWh). "
-        "Zone is a categorical grouping. Metric: RMSE, lower is better."
-    )
-    cmd = [
-        "autofit", "start", str(csv_path),
-        "--target", TARGET,
-        "--metric", "rmse",
-        "--max-iterations", "10",
-        "--context", context,
-        "--audience", "expert",
-    ]
-    if dry_run:
-        print(f"[dry-run] Would run: {' '.join(cmd)}")
-        return
-    print(f"Running: {' '.join(cmd)}")
-    subprocess.run(cmd, check=True)
-
-
-def archive_report(run_date: str) -> None:
-    """Move any new autofit-report-*.html to output/<date>/."""
-    dest = OUTPUT_DIR / run_date
-    dest.mkdir(exist_ok=True)
-    for report in Path(".").glob("autofit-report-*.html"):
-        shutil.move(str(report), str(dest / report.name))
-        print(f"Archived: {report.name} → {dest}")
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--dry-run", action="store_true")
-    args = parser.parse_args()
-
-    if not API_KEY and not args.dry_run:
-        sys.exit("Set ENTSOE_API_KEY. Register free at transparency.entsoe.eu")
-
-    run_date = datetime.now().strftime("%Y-%m-%d")
-    csv_path = DATA_DIR / f"generation_latest_{run_date}.csv"
-
-    print(f"=== Autofit Scheduled Retrain — {run_date} ===")
-
-    if not args.dry_run:
-        client = EntsoePandasClient(api_key=API_KEY)
-        print("Fetching latest ENTSO-E data (last 7 days)...")
-        raw = fetch_latest_generation(client, days_back=7)
-        if raw.empty:
-            sys.exit("No data fetched.")
-        dataset = build_dataset(raw)
-        dataset.to_csv(csv_path, index=False)
-        print(f"Dataset: {len(dataset):,} rows → {csv_path}")
-    else:
-        # In dry-run, use existing data if available
-        existing = sorted(DATA_DIR.glob("generation_latest_*.csv"))
-        csv_path = existing[-1] if existing else csv_path
-        print(f"[dry-run] Using: {csv_path}")
-
-    run_autofit(csv_path, OUTPUT_DIR / run_date, args.dry_run)
-
-    if not args.dry_run:
-        archive_report(run_date)
-
-    print(f"\nDone. Reports in: {OUTPUT_DIR / run_date}")
+    print(result)
+    (RESULTS_DIR / "retrain_scores.txt").write_text(result)
+    print("Saved: results/retrain_scores.txt")
 
 
 if __name__ == "__main__":
