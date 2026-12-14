@@ -4,17 +4,17 @@
 Dataset: NASA Kepler Exoplanet Search Results (~9,500 KOIs, 50 raw features, 16 used)  
 GitHub: https://github.com/StudiStudiDent/advent-tabpfn4-door03-grandmaster
 
-## What we tested
+## Setup
 
-We gave Autofit (TabPFN-4 `v4_default` + automated feature engineering) the Kepler dataset and stripped out all NASA's false-positive flags before it ran. The question was whether it could figure out what made something a false positive from raw photometry alone.
+Autofit (TabPFN-4 `v4_default` + automated feature engineering) was applied to the Kepler KOI catalog with all NASA false-positive flags removed. The task: distinguish CONFIRMED planets from FALSE POSITIVE detections using raw photometry and orbital parameters alone.
 
 5,087 labeled KOIs: 3,090 CONFIRMED, 1,997 FALSE POSITIVE (1,977 CANDIDATES dropped). 16 photometric and orbital features, no vetting flags.
 
-## What it found
+## Finding
 
-Experiment 016 built a cross-row feature: does any other star in the dataset share this KOI's orbital period? Of the 1,267 KOIs that matched another star's period, 1,246 were false positives — 98.3%, against a 39.3% background rate (2.50x lift).
+Experiment 016 constructed a cross-row feature: for each KOI, whether any other star in the dataset shares its orbital period. Of the 1,267 KOIs matching another star's period, 1,246 are false positives — 98.3%, against a 39.3% background rate (2.50× lift).
 
-That turns out to be NASA's Ephemeris Contamination criterion (`koi_fpflag_ec`), which flags eclipsing binaries whose dimming period overlaps with a planetary transit. Autofit found it without being told it existed. See [STORY.txt](STORY.txt) for the full account.
+This matches NASA's Ephemeris Contamination criterion (`koi_fpflag_ec`), which flags eclipsing binaries whose dimming period overlaps with a planetary transit. The feature emerged without being specified in advance. See [STORY.txt](STORY.txt) for the full account.
 
 Log-loss: 0.2976 → 0.2718 (−8.7%, ensemble).
 
