@@ -26,7 +26,7 @@ python 01_download.py    # NASA Exoplanet Archive, no credentials needed
 python retrain.py        # standalone demo of the period-matching principle
 ```
 
-Set `TABPFN_TOKEN` first. For the exact cross-validated scores from the leaderboard: `autofit retrain d3b7f8`.
+Set `TABPFN_TOKEN` first. For the exact cross-validated scores: `autofit retrain d3b7f8` (uses the **Autofit CLI**; same session is also resumable via the Claude Code plugin).
 
 `retrain.py` runs a single 80/20 split, not Autofit's locked CV folds — expect different numbers than the table below.
 
